@@ -1913,9 +1913,11 @@ fn check_reminders(ui: &Ui) {
     }
 }
 
-fn build(app: &Application) {
+fn build(app: &Application, background: bool) {
     if let Some(window) = app.windows().first() {
-        window.present();
+        if !background {
+            window.present();
+        }
         return;
     }
     let path = match db::path() {
@@ -1928,6 +1930,10 @@ fn build(app: &Application) {
     let database = match db::open(&path) {
         Ok(c) => Rc::new(c),
         Err(e) => {
+            if background {
+                eprintln!("Could not open database: {e}");
+                return;
+            }
             let window = ApplicationWindow::builder()
                 .application(app)
                 .title("Amnessia")
@@ -2145,7 +2151,9 @@ fn build(app: &Application) {
         check_reminders(&ui);
         gtk4::glib::ControlFlow::Continue
     });
-    window.present();
+    if !background {
+        window.present();
+    }
 }
 fn wayland_disabled_protocols(existing: Option<std::ffi::OsString>) -> std::ffi::OsString {
     let mut disabled = existing.unwrap_or_default();
@@ -2164,8 +2172,21 @@ fn main() {
     );
     let app = Application::builder()
         .application_id("com.amnessia.App")
+        .flags(gtk4::gio::ApplicationFlags::HANDLES_COMMAND_LINE)
         .build();
-    app.connect_activate(build);
+    app.add_main_option(
+        "background",
+        gtk4::glib::Char(0),
+        gtk4::glib::OptionFlags::NONE,
+        gtk4::glib::OptionArg::None,
+        "Start without showing the window",
+        None,
+    );
+    app.connect_activate(|app| build(app, false));
+    app.connect_command_line(|app, command_line| {
+        build(app, command_line.options_dict().contains("background"));
+        gtk4::glib::ExitCode::SUCCESS
+    });
     app.run();
 }
 
@@ -2196,6 +2217,7 @@ mod tests {
         let mut flash = db::Flash {
             id: 1,
             title: "Drink water".into(),
+            notes: String::new(),
             status: "active".into(),
             intensity: 2,
             due_at: Some(later),

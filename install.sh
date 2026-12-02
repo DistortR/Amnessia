@@ -163,15 +163,19 @@ if [[ -f /usr/share/omarchy/default/hypr/helpers.lua ]]; then
   hypr_autostart="$config_home/hypr/autostart.lua"
   mkdir -p -- "$(dirname -- "$hypr_autostart")"
   [[ -e "$hypr_autostart" ]] || printf '%s\n' '-- Extra autostart processes.' > "$hypr_autostart"
-  startup_line='o.exec_on_start("amnessia")'
-  if ! grep -Fqx -- "$startup_line" "$hypr_autostart"; then
+  startup_line='o.exec_on_start("amnessia --background")'
+  if grep -Fqx -- 'o.exec_on_start("amnessia")' "$hypr_autostart" ||
+    ! grep -Fqx -- "$startup_line" "$hypr_autostart"; then
     if [[ -e "$hypr_autostart" ]]; then
       backup="$hypr_autostart.bak.$(date +%Y%m%d%H%M%S)"
       [[ ! -e "$backup" ]] || backup="$backup.$$"
       cp -p -- "$hypr_autostart" "$backup"
       printf 'Backed up Hyprland startup config: %s\n' "$backup"
     fi
-    printf '\n%s\n' "$startup_line" >> "$hypr_autostart"
+    sed -i '/^o\.exec_on_start("amnessia")$/d' "$hypr_autostart"
+    if ! grep -Fqx -- "$startup_line" "$hypr_autostart"; then
+      printf '\n%s\n' "$startup_line" >> "$hypr_autostart"
+    fi
   fi
   rm -f -- "$config_home/autostart/com.amnessia.App.desktop"
   autostart_location="$hypr_autostart (Omarchy)"
@@ -184,7 +188,7 @@ else
 Type=Application
 Name=Amnessia
 Comment=Run Flash reminders after login
-Exec="$escaped_command"
+Exec="$escaped_command" --background
 Icon=com.amnessia.App-triangle
 Terminal=false
 X-GNOME-Autostart-enabled=true
